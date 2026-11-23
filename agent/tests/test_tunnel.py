@@ -86,6 +86,12 @@ def test_command_line():
     assert "--protocol" not in QuickTunnel("cf").build_command()
 
 
+def test_no_tls_verify_flag():
+    assert "--no-tls-verify" not in QuickTunnel("cf").build_command()
+    cmd = QuickTunnel("cf", "https://localhost:3333", no_tls_verify=True).build_command()
+    assert cmd[-1] == "--no-tls-verify" and "https://localhost:3333" in cmd
+
+
 def test_target_port():
     assert QuickTunnel("cf", "http://localhost:8081").target_port == 8081
     assert QuickTunnel("cf", "http://localhost").target_port == 80

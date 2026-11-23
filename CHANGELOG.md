@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Event stream timestamps show date and time (`HH:mm:ss - DD MMM YYYY`); client date formatting now uses `dayjs`.
 
 ### Added
+- `TUNNEL_NO_TLS_VERIFY` (default `false`): passes `--no-tls-verify` to `cloudflared` so `TUNNEL_TARGET_URL` can be an `https://` origin with a self-signed/internal certificate.
 - Cloudflare Worker (Hono) API: agent sync, agent WebSocket nudges, control, events, login/logout, health.
 - `AgentHub` Durable Object (SQLite): desired state, status, capped event log, offline alarm, login rate limiter.
 - Single-page "Holo-HUD" UI (Vite, React, Tailwind, SWR + Axios, Motion): lock/unlock in place, reactor control,

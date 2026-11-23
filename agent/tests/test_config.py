@@ -66,6 +66,11 @@ def test_websocket_flag():
     assert load_config(env(ENABLE_WEBSOCKET="false")).enable_websocket is False
 
 
+def test_no_tls_verify_flag():
+    assert load_config(BASE).tunnel_no_tls_verify is False
+    assert load_config(env(TUNNEL_NO_TLS_VERIFY="true")).tunnel_no_tls_verify is True
+
+
 def test_proxy_parsing():
     cfg = load_config(env(HTTPS_PROXY="http://u%40x:p@proxy.local:3128", NO_PROXY="a.com, b.com"))
     assert (cfg.proxy.host, cfg.proxy.port, cfg.proxy.auth) == ("proxy.local", 3128, ("u@x", "p"))

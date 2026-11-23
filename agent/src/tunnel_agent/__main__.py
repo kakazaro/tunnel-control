@@ -44,6 +44,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         cfg.tunnel_protocol,
         cfg.tunnel_metrics,
         cfg.start_timeout,
+        cfg.tunnel_no_tls_verify,
     )
     client = ControlClient(cfg.sync_url, cfg.agent_token, cfg.http_timeout)
     reconciler = Reconciler(

@@ -28,11 +28,13 @@ class QuickTunnel:
         protocol: str = "auto",
         metrics: str = "127.0.0.1:20241",
         start_timeout: float = 30.0,
+        no_tls_verify: bool = False,
     ) -> None:
         self._binary = binary
         self._target = target_url
         self._protocol = protocol
         self._metrics = metrics
+        self._no_tls_verify = no_tls_verify
         self._start_timeout = start_timeout
         self._lock = threading.Lock()
         self._proc: Optional["subprocess.Popen[str]"] = None
@@ -79,6 +81,8 @@ class QuickTunnel:
         cmd += ["--url", self._target]
         if self._protocol != "auto":
             cmd += ["--protocol", self._protocol]
+        if self._no_tls_verify:
+            cmd.append("--no-tls-verify")
         return cmd
 
     def start(self) -> None:

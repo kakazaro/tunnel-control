@@ -33,6 +33,7 @@ class Config:
     cloudflared_bin: str = "/usr/bin/cloudflared"
     tunnel_protocol: str = "auto"
     tunnel_metrics: str = "127.0.0.1:20241"
+    tunnel_no_tls_verify: bool = False
     start_timeout: float = 30.0
     http_timeout: float = 15.0
     log_level: str = "INFO"
@@ -128,6 +129,7 @@ def load_config(env: Mapping[str, str]) -> Config:
         cloudflared_bin=env.get("CLOUDFLARED_BIN", "").strip() or "/usr/bin/cloudflared",
         tunnel_protocol=protocol,
         tunnel_metrics=env.get("TUNNEL_METRICS", "").strip() or "127.0.0.1:20241",
+        tunnel_no_tls_verify=_bool(env, "TUNNEL_NO_TLS_VERIFY", False),
         start_timeout=_num(env, "TUNNEL_START_TIMEOUT_SECONDS", 30),
         http_timeout=_num(env, "HTTP_TIMEOUT_SECONDS", 15),
         log_level=level,
