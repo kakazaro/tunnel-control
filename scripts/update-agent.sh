@@ -14,7 +14,7 @@ main() {
   # Pull as the clone's owner: avoids git's "dubious ownership" error when run as root.
   # Local edits to tracked files (e.g. a chmod) are DISCARDED: the VM clone must match origin.
   echo "==> git fetch + reset --hard to upstream (as $SUDO_USER)"
-  (cd "$repo_dir" && sudo -u "$SUDO_USER" git fetch --quiet && sudo -u "$SUDO_USER" git reset --hard @{upstream})
+  (cd "$repo_dir" && sudo -u "$SUDO_USER" git fetch --quiet && sudo -u "$SUDO_USER" git reset --hard '@{upstream}')
 
   # install-agent.sh is idempotent: recopies code, refreshes deps, keeps agent.env.
   echo "==> reinstalling"
