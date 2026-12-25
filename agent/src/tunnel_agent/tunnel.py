@@ -8,8 +8,9 @@ import re
 import subprocess
 import threading
 import time
-from typing import Deque, List, Optional
-from urllib.parse import urlparse
+from typing import Deque, List, Optional, Sequence
+
+from .config import url_port
 
 log = logging.getLogger(__name__)
 
@@ -29,9 +30,13 @@ class QuickTunnel:
         metrics: str = "127.0.0.1:20241",
         start_timeout: float = 30.0,
         no_tls_verify: bool = False,
+        targets: Sequence[str] = (),
     ) -> None:
         self._binary = binary
-        self._target = target_url
+        # Only these URLs can ever be forwarded; the server picks one by port number.
+        urls = list(targets) or [target_url]
+        self._targets = {url_port(u): u for u in urls}
+        self._target = urls[0]
         self._protocol = protocol
         self._metrics = metrics
         self._no_tls_verify = no_tls_verify
@@ -48,12 +53,11 @@ class QuickTunnel:
     @property
     def target_port(self) -> Optional[int]:
         """Local port cloudflared forwards to (scheme default if the URL has none)."""
-        parsed = urlparse(self._target)
-        try:
-            port = parsed.port
-        except ValueError:
-            return None
-        return port or (443 if parsed.scheme == "https" else 80)
+        return url_port(self._target)
+
+    @property
+    def target_ports(self) -> List[int]:
+        return [port for port in self._targets if port is not None]
 
     @property
     def url(self) -> Optional[str]:
@@ -85,11 +89,18 @@ class QuickTunnel:
             cmd.append("--no-tls-verify")
         return cmd
 
-    def start(self) -> None:
+    def start(self, port: Optional[int] = None) -> None:
+        """Start forwarding to the allowed target on `port` (None: keep the current one)."""
         with self._lock:
             if self.is_running():
                 return
             self._reset()
+            if port is not None:
+                if port not in self._targets:
+                    raise TunnelStartError(
+                        "port %d is not in TUNNEL_TARGETS %s" % (port, self.target_ports)
+                    )
+                self._target = self._targets[port]
             try:
                 proc = subprocess.Popen(
                     self.build_command(),

@@ -93,6 +93,7 @@ app.post("/api/agent/sync", requireAgent, async (c) => {
   const body: SyncResponse = {
     desired: desired.state,
     expiresAt: desired.expiresAt,
+    targetPort: desired.targetPort,
     pollIntervalSeconds: POLL_INTERVAL_SECONDS,
     serverTime: Date.now(),
   };
@@ -137,12 +138,16 @@ app.put("/api/control", async (c) => {
       c,
       400,
       "invalid_body",
-      'Expected {"state":"stopped"} or {"state":"running","durationHours":1|2|4|8|12}.',
+      'Expected {"state":"stopped"} or {"state":"running","durationHours":1|2|4|8|12,"targetPort"?:1-65535}.',
     );
   }
   const body = parsed.data;
   const agent = hub(c, c.var.config.AGENT_ID);
-  await agent.setDesired(body.state, body.state === "running" ? body.durationHours : undefined);
+  if (body.state === "running") {
+    await agent.setDesired(body.state, body.durationHours, body.targetPort ?? null);
+  } else {
+    await agent.setDesired(body.state);
+  }
   return controlResponse(c);
 });
 

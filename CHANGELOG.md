@@ -5,6 +5,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Choose the forwarded port when starting a session. The VM defines the allowed targets in `TUNNEL_TARGETS`; the agent reports their ports and only ever forwards to one of them. Agent 0.2.0; optional fields, so old and new versions work together.
+
 ### Changed
 - The agent reports `targetPort` in its sync and the tunnel card shows the real forwarded port (optional field, so older agents keep working).
 - `update-agent.sh` now does `git fetch` + `git reset --hard @{upstream}` instead of `git pull`, so local changes to tracked files can no longer block an update (they are discarded).

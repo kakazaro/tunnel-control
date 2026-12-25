@@ -49,6 +49,7 @@ class Reconciler:
         self._next_start_at = 0.0
         self._was_running = False
         self._desired: Optional[str] = None
+        self._port: Optional[int] = None  # port chosen in the web UI
         # When the session ends, on this agent's monotonic clock. Enforced locally so the
         # tunnel still closes if the control API is unreachable. None = no limit known.
         self._deadline: Optional[float] = None
@@ -113,11 +114,12 @@ class Reconciler:
             last_error=self.last_error,
             cloudflared_version=self.tunnel.cloudflared_version(),
             target_port=self.tunnel.target_port,
+            target_ports=self.tunnel.target_ports,
         )
 
     # -- internals ---------------------------------------------------------
     def _snapshot(self) -> Any:
-        return (self.tunnel.is_running(), self.tunnel.url, self.last_error)
+        return (self.tunnel.is_running(), self.tunnel.url, self.tunnel.target_port, self.last_error)
 
     def _sync(self, status: Status) -> Optional[str]:
         try:
@@ -138,6 +140,11 @@ class Reconciler:
         if resp.desired != self._desired:
             log.info("desired state: %s", resp.desired)
             self._desired = resp.desired
+        if resp.target_port != self._port:
+            # A new choice is not held back by the backoff of the previous one.
+            self._port = resp.target_port
+            self._failures = 0
+            self._next_start_at = 0.0
         return resp.desired
 
     def _reconcile(self, desired: str) -> None:
@@ -156,6 +163,11 @@ class Reconciler:
             self.last_error = None
             self._was_running = False
         elif not running:
+            self._try_start()
+        elif self._port is not None and self._port != self.tunnel.target_port:
+            log.info("target port changed to %d: restarting the tunnel", self._port)
+            self.tunnel.stop()
+            self._was_running = False
             self._try_start()
 
     def _session_over(self) -> bool:
@@ -179,7 +191,7 @@ class Reconciler:
             log.debug("start gated for another %.0fs", self._next_start_at - now)
             return
         try:
-            self.tunnel.start()
+            self.tunnel.start(self._port)
         except TunnelStartError as exc:
             delay = min(BACKOFF_BASE * (2**self._failures), BACKOFF_CAP)
             self._failures += 1

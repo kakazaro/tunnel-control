@@ -24,7 +24,11 @@ class FakeTunnel:
     def is_running(self):
         return self.running
 
-    def start(self):
+    def start(self, port=None):
+        if port is not None:
+            if port not in self.target_ports:
+                raise TunnelStartError("port %d is not allowed" % port)
+            self.target_port = port
         self.starts += 1
         if self.fail_start:
             raise self.fail_start
@@ -35,6 +39,7 @@ class FakeTunnel:
         self.running = False
 
     target_port = 7390
+    target_ports = [7390, 443]
 
     def cloudflared_version(self):
         return "cf-fake"
@@ -49,6 +54,7 @@ class FakeClient:
         self.interval = None
         self.error = None
         self.expires_at = None
+        self.target_port = None
         self.server_ms = 1000 * 1000  # the server clock, in ms
         self.calls = []
 
@@ -56,7 +62,9 @@ class FakeClient:
         self.calls.append((status, timeout))
         if self.error:
             raise self.error
-        return SyncResponse(self.desired, self.interval, self.server_ms, self.expires_at)
+        return SyncResponse(
+            self.desired, self.interval, self.server_ms, self.expires_at, self.target_port
+        )
 
 
 class FakeWake:
@@ -321,3 +329,25 @@ def test_stopped_server_clears_the_deadline(env):
     r.tick()
     assert not t.running
     assert r.next_wait() == 60
+
+
+def test_changing_port_restarts_on_the_new_port(env):
+    r, t, c, *_ = env
+    c.desired, c.target_port = "running", 7390
+    r.tick()
+    r.tick()
+    assert (t.starts, t.stops) == (1, 0)
+    c.target_port = 443
+    r.tick()
+    assert (t.starts, t.stops) == (2, 1) and t.running and t.target_port == 443
+    assert c.calls[-1][0].target_port == 443
+
+
+def test_disallowed_port_stops_the_tunnel_and_reports(env):
+    r, t, c, *_ = env
+    c.desired, c.target_port = "running", 7390
+    r.tick()
+    c.target_port = 22
+    r.tick()
+    assert not t.running
+    assert "22" in c.calls[-1][0].last_error

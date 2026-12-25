@@ -17,11 +17,15 @@ export const SessionHoursSchema = z.union([
   z.literal(12),
 ]);
 
+export const PortSchema = z.number().int().min(1).max(65535);
+
 export const DesiredSchema = z.object({
   state: DesiredStateSchema,
   updatedAt: z.number(),
   /** Epoch ms when a running session ends (the tunnel is stopped automatically); null otherwise. */
   expiresAt: z.number().nullable().default(null),
+  /** Port chosen for the running session; null = the agent's default. */
+  targetPort: PortSchema.nullable().default(null),
 });
 export type Desired = z.infer<typeof DesiredSchema>;
 
@@ -36,7 +40,9 @@ export const AgentStatusInputSchema = z.object({
   lastError: z.string().max(2000).nullable(),
   cloudflaredVersion: z.string().max(100).nullable(),
   /** Local port the tunnel forwards to. Optional so agents older than this field still sync. */
-  targetPort: z.number().int().min(1).max(65535).nullable().default(null),
+  targetPort: PortSchema.nullable().default(null),
+  /** Ports the agent allows the UI to choose from. */
+  targetPorts: z.array(PortSchema).max(20).default([]),
 });
 export type AgentStatusInput = z.infer<typeof AgentStatusInputSchema>;
 
@@ -71,6 +77,7 @@ export const SyncResponseSchema = z.object({
   desired: DesiredStateSchema,
   /** Epoch ms (server time) when the running session ends, or null. */
   expiresAt: z.number().nullable(),
+  targetPort: PortSchema.nullable(),
   pollIntervalSeconds: z.number(),
   serverTime: z.number(),
 });
@@ -90,7 +97,11 @@ export type ControlResponse = z.infer<typeof ControlResponseSchema>;
 
 /** Starting needs a session length; stopping does not. */
 export const SetDesiredBodySchema = z.discriminatedUnion("state", [
-  z.object({ state: z.literal("running"), durationHours: SessionHoursSchema }),
+  z.object({
+    state: z.literal("running"),
+    durationHours: SessionHoursSchema,
+    targetPort: PortSchema.optional(),
+  }),
   z.object({ state: z.literal("stopped") }),
 ]);
 export type SetDesiredBody = z.infer<typeof SetDesiredBodySchema>;

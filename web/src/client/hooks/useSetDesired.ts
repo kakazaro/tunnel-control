@@ -18,10 +18,10 @@ export function useSetDesired() {
 
   /** Starting needs a session length; stopping takes none. */
   const setDesired = useCallback(
-    async (next: "running" | "stopped", durationHours?: SessionHours) => {
+    async (next: "running" | "stopped", durationHours?: SessionHours, targetPort?: number) => {
       const body: SetDesiredBody =
         next === "running" && durationHours !== undefined
-          ? { state: "running", durationHours }
+          ? { state: "running", durationHours, targetPort }
           : { state: "stopped" };
       await trigger(body, {
         optimisticData: (current?: ControlResponse) =>

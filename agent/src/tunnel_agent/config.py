@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Mapping, Optional
+from typing import List, Mapping, Optional, Tuple
 from urllib.parse import unquote, urlparse
 
 MIN_POLL = 10
@@ -34,6 +34,8 @@ class Config:
     tunnel_protocol: str = "auto"
     tunnel_metrics: str = "127.0.0.1:20241"
     tunnel_no_tls_verify: bool = False
+    # URLs the web UI may choose between (by port). The first one is the default.
+    tunnel_targets: Tuple[str, ...] = ()
     start_timeout: float = 30.0
     http_timeout: float = 15.0
     log_level: str = "INFO"
@@ -90,6 +92,32 @@ def _base_url(raw: str) -> str:
     return raw.rstrip("/")
 
 
+def url_port(url: str) -> Optional[int]:
+    """Port of a target URL (scheme default if it has none); None if it is not valid."""
+    parsed = urlparse(url)
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    return port or (443 if parsed.scheme == "https" else 80)
+
+
+def _targets(raw: str, fallback: str) -> Tuple[str, ...]:
+    urls = tuple(u.strip() for u in raw.split(",") if u.strip())
+    if not urls:
+        return (fallback,)
+    ports = [url_port(u) for u in urls]
+    for url, port in zip(urls, ports):
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname or port is None:
+            raise ConfigError("TUNNEL_TARGETS has an invalid URL: %r" % url)
+    if len(set(ports)) != len(ports):
+        raise ConfigError("TUNNEL_TARGETS needs a different port for every URL")
+    if len(urls) > 20:
+        raise ConfigError("TUNNEL_TARGETS allows at most 20 URLs")
+    return urls
+
+
 def parse_proxy(env: Mapping[str, str]) -> Optional[Proxy]:
     raw = env.get("HTTPS_PROXY") or env.get("https_proxy") or ""
     if not raw.strip():
@@ -119,13 +147,15 @@ def load_config(env: Mapping[str, str]) -> Config:
         for h in (env.get("NO_PROXY") or env.get("no_proxy") or "").split(",")
         if h.strip()
     ]
+    target_url = env.get("TUNNEL_TARGET_URL", "").strip() or "http://localhost:8080"
     return Config(
         control_base_url=_base_url(env.get("CONTROL_BASE_URL", "").strip()),
         agent_token=token,
         agent_id=env.get("AGENT_ID", "").strip() or "vm-1",
         poll_interval=clamp_poll(_num(env, "POLL_INTERVAL_SECONDS", 60)),
         enable_websocket=_bool(env, "ENABLE_WEBSOCKET", True),
-        tunnel_target_url=env.get("TUNNEL_TARGET_URL", "").strip() or "http://localhost:8080",
+        tunnel_target_url=target_url,
+        tunnel_targets=_targets(env.get("TUNNEL_TARGETS", ""), target_url),
         cloudflared_bin=env.get("CLOUDFLARED_BIN", "").strip() or "/usr/bin/cloudflared",
         tunnel_protocol=protocol,
         tunnel_metrics=env.get("TUNNEL_METRICS", "").strip() or "127.0.0.1:20241",

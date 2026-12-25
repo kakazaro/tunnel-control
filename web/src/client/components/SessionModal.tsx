@@ -6,7 +6,9 @@ import { useEffectsLevel } from "../hooks/useEffectsLevel";
 import { Burst } from "./fx/Burst";
 
 type Props = {
-  onConfirm: (hours: SessionHours) => void;
+  /** Ports the agent offers. A choice is shown (and required) only when there are several. */
+  ports: number[];
+  onConfirm: (hours: SessionHours, port?: number) => void;
   onCancel: () => void;
 };
 
@@ -14,12 +16,15 @@ type Props = {
  * "Choose a session length" dialog. A length is REQUIRED: nothing is preselected and the
  * launch button stays disabled until one is picked. Esc, the backdrop and Cancel close it.
  */
-export function SessionModal({ onConfirm, onCancel }: Props) {
+export function SessionModal({ ports, onConfirm, onCancel }: Props) {
   const { isFull } = useEffectsLevel();
   const titleId = useId();
   const descId = useId();
   const [hours, setHours] = useState<SessionHours | null>(null);
   const [launching, setLaunching] = useState(false);
+  const [port, setPort] = useState<number | null>(null);
+  const needsPort = ports.length > 1;
+  const ready = hours !== null && (!needsPort || port !== null);
   const panel = useRef<HTMLDivElement>(null);
   const firstOption = useRef<HTMLInputElement>(null);
 
@@ -30,10 +35,10 @@ export function SessionModal({ onConfirm, onCancel }: Props) {
   }, []);
 
   const launch = () => {
-    if (hours === null || launching) return;
+    if (hours === null || !ready || launching) return;
     setLaunching(true);
     // Let the burst play before the dialog closes.
-    window.setTimeout(() => onConfirm(hours), isFull ? 380 : 0);
+    window.setTimeout(() => onConfirm(hours, port ?? undefined), isFull ? 380 : 0);
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -162,10 +167,39 @@ export function SessionModal({ onConfirm, onCancel }: Props) {
           </div>
         </fieldset>
 
+        {needsPort && (
+          <fieldset className="m-0 mt-4 border-0 p-0">
+            <legend className="mb-2 p-0 text-xs tracking-widest text-text-muted uppercase">
+              Port to forward
+            </legend>
+            <div className="flex flex-wrap gap-3">
+              {ports.map((p) => (
+                <label
+                  key={p}
+                  className={`font-display cursor-pointer rounded-sm border px-4 py-2 font-bold select-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-neon-cyan ${port === p ? "glow border-neon-cyan bg-neon-cyan/15 text-neon-cyan" : "border-line text-text hover:border-line-strong"}`}
+                >
+                  <input
+                    type="radio"
+                    name="target-port"
+                    value={p}
+                    aria-label={`Port ${p}`}
+                    checked={port === p}
+                    onChange={() => setPort(p)}
+                    className="sr-only"
+                  />
+                  {p}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
         <p className="m-0 mt-4 min-h-5 text-xs text-text-muted" role="status">
           {hours === null
             ? "Select a session length to continue."
-            : `Tunnel closes after ${hours} h.`}
+            : !ready
+              ? "Select a port to continue."
+              : `Tunnel closes after ${hours} h.`}
         </p>
 
         <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -176,7 +210,7 @@ export function SessionModal({ onConfirm, onCancel }: Props) {
             type="button"
             className="neon-btn !border-ok/70 !text-ok"
             onClick={launch}
-            disabled={hours === null || launching}
+            disabled={!ready || launching}
           >
             <Rocket className="size-4" aria-hidden="true" />
             Launch session

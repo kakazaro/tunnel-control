@@ -13,7 +13,7 @@ This is a test/learning project with a single admin and a Quick Tunnel. Read the
 | `GET/PUT /api/control`, `GET /api/events` | Session cookie required (checked in a middleware on exactly these routes). |
 | `POST /api/agent/sync`, `GET /api/agent/ws` | Bearer `AGENT_TOKEN` required. |
 
-The agent has **no HTTP server**: nothing on the VM listens for control traffic, and the tunnel forwards only to `TUNNEL_TARGET_URL`
+The agent has **no HTTP server**: nothing on the VM listens for control traffic, and the tunnel forwards only to a URL listed in `TUNNEL_TARGETS` (or `TUNNEL_TARGET_URL`); the web app can only send a port number
 on `127.0.0.1:8080`.
 
 ## Secrets

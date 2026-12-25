@@ -115,9 +115,10 @@ export default function App() {
             <SessionModal
               key="session"
               onCancel={() => setChoosingSession(false)}
-              onConfirm={(hours) => {
+              ports={data?.status?.targetPorts ?? []}
+              onConfirm={(hours, port) => {
                 setChoosingSession(false);
-                void setDesired("running", hours).catch(() => undefined);
+                void setDesired("running", hours, port).catch(() => undefined);
               }}
             />
           )}

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
 
 import requests
 
@@ -40,6 +40,7 @@ class Status:
     cloudflared_version: Optional[str] = None
     target_port: Optional[int] = None
     agent_version: str = __version__
+    target_ports: List[int] = field(default_factory=list)
 
     def to_payload(self) -> Dict[str, Any]:
         """camelCase body of the sync request (no lastSeen: the server owns time)."""
@@ -56,6 +57,7 @@ class Status:
                 self.cloudflared_version[:100] if self.cloudflared_version else None
             ),
             "targetPort": self.target_port,
+            "targetPorts": self.target_ports,
         }
 
 
@@ -66,6 +68,8 @@ class SyncResponse:
     server_time: Optional[int]
     # Epoch ms (server time) when the running session ends; None when stopped.
     expires_at: Optional[int] = None
+    # Port chosen for the running session; None = the agent's default.
+    target_port: Optional[int] = None
 
 
 class ControlClient:
@@ -107,6 +111,7 @@ class ControlClient:
             poll_interval_seconds=_int_or_none(data.get("pollIntervalSeconds")),
             server_time=_int_or_none(data.get("serverTime")),
             expires_at=_int_or_none(data.get("expiresAt")),
+            target_port=_int_or_none(data.get("targetPort")),
         )
 
 

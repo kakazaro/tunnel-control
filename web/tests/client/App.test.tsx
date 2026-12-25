@@ -169,6 +169,45 @@ describe("single page: lock, unlock, control", () => {
     expect(await screen.findByText(/^0[12]:\d\d:\d\d$/)).toBeInTheDocument();
   });
 
+  it("with several ports, one must be picked before launching", async () => {
+    const status = {
+      agentId: "vm-1",
+      agentVersion: "0.2.0",
+      hostname: "rhel-vm",
+      running: false,
+      url: null,
+      startedAt: null,
+      lastError: null,
+      cloudflaredVersion: null,
+      targetPort: 3333,
+      targetPorts: [3333, 443],
+      lastSeen: Date.now(),
+    };
+    const server = fakeServer({ status, online: true });
+    server.state.authed = true;
+    const api = installApi(server.handler);
+    renderApp();
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: /engage tunnel/i }, { timeout: 4000 }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: /session time/i });
+    const launch = within(dialog).getByRole("button", { name: /launch session/i });
+    await user.click(within(dialog).getByRole("radio", { name: /^2 hours$/ }));
+    expect(launch).toBeDisabled();
+    await user.click(within(dialog).getByRole("radio", { name: /^port 443$/i }));
+    await user.click(launch);
+
+    await waitFor(() =>
+      expect(api.calls).toContainEqual([
+        "put",
+        "/control",
+        { state: "running", durationHours: 2, targetPort: 443 },
+      ]),
+    );
+  });
+
   it("Escape and Cancel close the dialog without starting anything", async () => {
     const { user, reactor, api } = await unlocked();
     await user.click(reactor);

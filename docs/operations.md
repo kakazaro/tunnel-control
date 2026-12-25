@@ -63,6 +63,7 @@ The agent idles at roughly 20-30 MB of memory and does one small HTTPS request p
 - Web: merge to `main` (builds and deploys automatically; tests run on PRs, not on the deploy).
 - Agent [VM]: `cd tunnel-control && sudo ./scripts/update-agent.sh`.
 - Forward to an HTTPS origin with a self-signed certificate [VM]: in `agent.env` set `TUNNEL_TARGET_URL=https://localhost:3333` and `TUNNEL_NO_TLS_VERIFY=true`, then `sudo systemctl restart tunnel-agent`. Only the local hop to the app skips certificate verification.
+- Offer several ports in the web UI [VM]: in `agent.env` set `TUNNEL_TARGETS=https://localhost:3333,https://localhost:443`, then `sudo systemctl restart tunnel-agent`. The first entry is the default; `TUNNEL_TARGET_URL` and `--port` are then ignored. `TUNNEL_NO_TLS_VERIFY` applies to all entries.
 - Change the exposed port [VM]: `sudo ./scripts/update-agent.sh --port 8081` (rewrites `TUNNEL_TARGET_URL` in `agent.env` and restarts the agent). Works on a VM that is already deployed and running; a live tunnel is restarted and gets a new URL.
 - Rolling back a bad Worker deploy: `cd web && npx wrangler rollback` or the dashboard (*Deployments → Rollback*).
   Then fix forward on `main`.

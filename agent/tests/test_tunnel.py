@@ -97,3 +97,16 @@ def test_target_port():
     assert QuickTunnel("cf", "http://localhost").target_port == 80
     assert QuickTunnel("cf", "https://h").target_port == 443
     assert QuickTunnel("cf", "http://h:99999").target_port is None
+
+
+def test_select_target_by_port(fake_bin):
+    t = QuickTunnel(fake_bin("ok"), targets=("https://localhost:3333", "https://localhost"))
+    assert t.target_ports == [3333, 443] and t.target_port == 3333
+    t.start(443)
+    try:
+        assert t.target_port == 443 and "https://localhost" in t.build_command()
+    finally:
+        t.stop()
+    with pytest.raises(TunnelStartError, match="port 22"):
+        t.start(22)
+    assert not t.is_running()

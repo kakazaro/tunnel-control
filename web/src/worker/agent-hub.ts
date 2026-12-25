@@ -101,7 +101,7 @@ export class AgentHub extends DurableObject<Cloudflare.Env> {
       const parsed = DesiredSchema.safeParse(JSON.parse(raw));
       if (parsed.success) return parsed.data;
     }
-    return { state: "stopped", updatedAt: 0, expiresAt: null };
+    return { state: "stopped", updatedAt: 0, expiresAt: null, targetPort: null };
   }
 
   /** Ends a running session whose time is up: desired becomes "stopped" and the agent is nudged. */
@@ -112,7 +112,12 @@ export class AgentHub extends DurableObject<Cloudflare.Env> {
     }
     this.setKv(
       "desired",
-      JSON.stringify({ state: "stopped", updatedAt: now, expiresAt: null } satisfies Desired),
+      JSON.stringify({
+        state: "stopped",
+        updatedAt: now,
+        expiresAt: null,
+        targetPort: null,
+      } satisfies Desired),
     );
     this.addEvent("session_expired", "Session time is up: tunnel stopping", { endedAt: now }, now);
     this.nudge();
@@ -120,7 +125,11 @@ export class AgentHub extends DurableObject<Cloudflare.Env> {
 
   /** Starting requires a session length (the Worker validates it); stopping takes none.
    * (No overloads: the Workers RPC types only see the last one.) */
-  async setDesired(state: DesiredState, durationHours?: SessionHours): Promise<Desired> {
+  async setDesired(
+    state: DesiredState,
+    durationHours?: SessionHours,
+    targetPort: number | null = null,
+  ): Promise<Desired> {
     this.expireIfNeeded();
     const current = this.readDesired();
     const now = Date.now();
@@ -131,23 +140,25 @@ export class AgentHub extends DurableObject<Cloudflare.Env> {
         state,
         updatedAt: now,
         expiresAt: now + durationHours * 3_600_000,
+        targetPort,
       };
       this.setKv("desired", JSON.stringify(next));
       this.addEvent(
         "desired_changed",
-        current.state === "running"
+        (current.state === "running"
           ? `Session restarted for ${durationHours}h`
-          : `Desired state set to running for ${durationHours}h`,
-        { state, durationHours },
+          : `Desired state set to running for ${durationHours}h`) +
+          (targetPort === null ? "" : ` on port ${targetPort}`),
+        { state, durationHours, targetPort },
         now,
       );
-      if (current.state !== "running") this.nudge();
+      if (current.state !== "running" || current.targetPort !== targetPort) this.nudge();
       await this.rearm();
       return next;
     }
 
     if (current.state === "stopped") return current;
-    const next: Desired = { state, updatedAt: now, expiresAt: null };
+    const next: Desired = { state, updatedAt: now, expiresAt: null, targetPort: null };
     this.setKv("desired", JSON.stringify(next));
     this.addEvent("desired_changed", "Desired state set to stopped", { state }, now);
     this.nudge();

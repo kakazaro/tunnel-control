@@ -75,3 +75,18 @@ def test_proxy_parsing():
     cfg = load_config(env(HTTPS_PROXY="http://u%40x:p@proxy.local:3128", NO_PROXY="a.com, b.com"))
     assert (cfg.proxy.host, cfg.proxy.port, cfg.proxy.auth) == ("proxy.local", 3128, ("u@x", "p"))
     assert cfg.no_proxy == ("a.com", "b.com")
+
+
+def test_tunnel_targets():
+    base = {"CONTROL_BASE_URL": "https://x.dev", "AGENT_TOKEN": "t"}
+    assert load_config(base).tunnel_targets == ("http://localhost:8080",)
+    cfg = load_config(dict(base, TUNNEL_TARGETS="https://localhost:3333, https://localhost:443"))
+    assert cfg.tunnel_targets == ("https://localhost:3333", "https://localhost:443")
+    for bad in (
+        "localhost:3333",
+        "ftp://localhost:21",
+        "http://localhost:99999",
+        "http://a:80,http://b",
+    ):
+        with pytest.raises(ConfigError):
+            load_config(dict(base, TUNNEL_TARGETS=bad))

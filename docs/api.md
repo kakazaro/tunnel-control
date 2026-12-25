@@ -31,6 +31,7 @@ type AgentStatus = {
   lastError: string | null;    // <= 2000
   cloudflaredVersion: string | null; // <= 100
   targetPort: number | null;   // 1-65535, local port the tunnel forwards to; optional on input (default null)
+  targetPorts: number[];       // ports the user may choose from, max 20; optional on input (default [])
   lastSeen: number;            // set by the SERVER (ignored if the agent sends it)
 };
 
@@ -59,12 +60,13 @@ curl -X POST "$BASE/api/agent/sync" \
 
 `200`:
 ```json
-{ "desired": "running", "expiresAt": 1760014400000, "pollIntervalSeconds": 60, "serverTime": 1760000001234 }
+{ "desired": "running", "expiresAt": 1760014400000, "targetPort": 443, "pollIntervalSeconds": 60, "serverTime": 1760000001234 }
 ```
 
 Effects: stores the status with the server's `lastSeen`, derives events (started, stopped, URL
 changed, error, online), and re-arms the offline alarm. `401` bad token, `400` invalid body or `agentId` mismatch.
-The agent may adopt `pollIntervalSeconds`.
+The agent may adopt `pollIntervalSeconds`. `targetPort` is the port chosen for the session (`null` = the agent's default);
+the agent only forwards to a port listed in its own `TUNNEL_TARGETS`.
 `expiresAt` (epoch ms, server time) is when the running session ends, or `null` when stopped. The agent
 stops the tunnel itself at that moment, even if it cannot reach the API (it uses `expiresAt - serverTime`
 on its own clock).
@@ -99,11 +101,12 @@ WebSocket upgrade (use `wss://`). `401` bad token, `426` without `Upgrade: webso
 Body is one of:
 
 ```json
-{ "state": "running", "durationHours": 1 }
+{ "state": "running", "durationHours": 1, "targetPort": 443 }
 { "state": "stopped" }
 ```
 
 `durationHours` is **required** to start and must be `1`, `2`, `4`, `8` or `12`; anything else is `400 invalid_body`.
+`targetPort` is optional (1-65535); the choices offered come from `status.targetPorts`.
 The response is the same as `GET`. Starting sets `expiresAt = now + durationHours`; starting again while
 running restarts the timer. A change adds a `desired_changed` event and nudges the agent.
 

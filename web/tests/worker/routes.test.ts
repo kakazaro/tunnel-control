@@ -299,3 +299,22 @@ describe("misc", () => {
     expect(await res.json()).toMatchObject({ error: { code: "not_found" } });
   });
 });
+
+describe("choosing the forwarded port", () => {
+  it("stores the chosen port and returns it to the agent", async () => {
+    const cookie = await login();
+    await sync({ targetPorts: [3333, 443] });
+    expect((await getControl(cookie)).body.status.targetPorts).toEqual([3333, 443]);
+    const put = await putBody(cookie, { state: "running", durationHours: 1, targetPort: 443 });
+    expect(put.status).toBe(200);
+    expect(await (await sync()).json()).toMatchObject({ desired: "running", targetPort: 443 });
+    await putBody(cookie, { state: "stopped" });
+    expect(await (await sync()).json()).toMatchObject({ targetPort: null });
+  });
+
+  it("rejects an invalid port", async () => {
+    const cookie = await login();
+    const res = await putBody(cookie, { state: "running", durationHours: 1, targetPort: 70000 });
+    expect(res.status).toBe(400);
+  });
+});

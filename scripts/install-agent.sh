@@ -116,6 +116,9 @@ chown root:root "$ENV_FILE"
 chmod 600 "$ENV_FILE"
 if [ -n "$TARGET_PORT" ]; then
   info "Tunnel target: http://localhost:$TARGET_PORT"
+  if grep -q '^TUNNEL_TARGETS=' "$ENV_FILE"; then
+    echo "WARNING: TUNNEL_TARGETS is set in $ENV_FILE, so --port has no effect." >&2
+  fi
   if grep -q '^TUNNEL_TARGET_URL=' "$ENV_FILE"; then
     sed -i "s|^TUNNEL_TARGET_URL=.*|TUNNEL_TARGET_URL=http://localhost:$TARGET_PORT|" "$ENV_FILE"
   else
